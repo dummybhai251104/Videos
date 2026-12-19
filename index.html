@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>📽️ Videos</title>
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+
+<style>
+:root{
+--btn-width:240px;
+--btn-height:120px;
+--primary:#1f6feb;
+--primary-dark:#1158c7;
+--bg:#121212;
+--text:#e0e0e0;
+--btn-spacing:.5em;
+}
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+}
+
+body{
+font-family:'Segoe UI',sans-serif;
+background:var(--bg);
+color:var(--text);
+display:flex;
+flex-direction:column;
+}
+
+.main-wrapper{
+display:flex;
+flex-direction:column;
+align-items:center;
+gap:1em;
+width:100%;
+padding:0 1em;
+flex-grow:1;
+}
+
+.row,.random-buttons-container{
+display:flex;
+justify-content:center;
+flex-wrap:wrap;
+gap:var(--btn-spacing);
+width:100%;
+}
+
+button{
+background:linear-gradient(145deg,var(--primary),var(--primary-dark));
+color:#fff;
+font-size:1.2em;
+font-weight:500;
+border:none;
+border-radius:12px;
+cursor:pointer;
+width:var(--btn-width);
+height:var(--btn-height);
+max-width:90vw;
+}
+
+button:disabled{
+opacity:.5;
+cursor:not-allowed;
+}
+
+#container,h1,h2,h3,.video-link,.source-block,#backToTop{
+display:none!important;
+}
+
+.mini-filter-row{
+display:flex;
+gap:.5em;
+justify-content:center;
+}
+
+.mini-filter-row button{
+width:80px;
+height:40px;
+font-size:.8em;
+border-radius:8px;
+}
+
+@media(max-width:600px){
+button{
+font-size:.8em;
+width:80px;
+height:80px;
+}
+}
+
+.source-buttons{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:var(--btn-spacing);
+width:100%;
+}
+
+.dropdown-wrapper{
+margin-top:auto;
+display:flex;
+flex-direction:column;
+gap:1em;
+margin-bottom:15em;
+}
+
+.toggle-row{
+display:flex;
+justify-content:center;
+}
+
+.toggle-row label{
+cursor:pointer;
+}
+
+/* SEARCHABLE DROPDOWNS */
+
+.dropdown-container{
+position:relative;
+width:280px;
+max-width:90vw;
+}
+
+.search-input{
+width:100%;
+height:3em;
+padding:.5em .8em;
+background:#242424;
+color:var(--text);
+border:1px solid #444;
+border-radius:8px;
+font-size:1em;
+outline:none;
+}
+
+.search-input:focus{
+border-color:var(--primary);
+}
+
+.search-input:disabled{
+opacity:.5;
+cursor:not-allowed;
+}
+
+.search-input::placeholder{
+color:#999;
+}
+
+.dropdown-list{
+display:none;
+position:absolute;
+top:calc(100% + 4px);
+left:0;
+width:100%;
+max-height:250px;
+overflow-y:auto;
+background:#242424;
+border:1px solid #444;
+border-radius:8px;
+z-index:1000;
+box-shadow:0 4px 12px rgba(0,0,0,.5);
+}
+
+.dropdown-list.show{
+display:block;
+}
+
+.dropdown-item{
+padding:10px 12px;
+cursor:pointer;
+color:var(--text);
+font-size:.95em;
+}
+
+.dropdown-item:hover{
+background:#333;
+}
+
+.dropdown-item.selected{
+background:#1f6feb;
+color:#fff;
+}
+
+.dropdown-empty{
+padding:10px 12px;
+color:#999;
+font-size:.9em;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="main-wrapper">
+
+<div class="random-buttons-container" id="random-buttons"></div>
+
+<div class="source-buttons" id="source-buttons"></div>
+
+<div class="dropdown-wrapper">
+
+<div class="toggle-row">
+<label>
+<input type="checkbox" id="includeExcludedToggle">
+Include all
+</label>
+</div>
+
+<!-- Performer Filter -->
+
+<div class="mini-filter-row">
+<button id="clearFilterP">Clear</button>
+<button id="filterAMP">A-M</button>
+<button id="filterNZP">N-Z</button>
+</div>
+
+<div class="row">
+<div class="dropdown-container">
+
+<input
+type="text"
+id="categorySearch"
+class="search-input"
+placeholder="Select or search a Performer..."
+autocomplete="off"
+>
+
+<div id="categoryDropdown" class="dropdown-list"></div>
+
+</div>
+</div>
+
+<!-- Channel Filter -->
+
+<div class="mini-filter-row">
+<button id="clearFilterC">Clear</button>
+<button id="filterAMC">A-M</button>
+<button id="filterNZC">N-Z</button>
+</div>
+
+<div class="row">
+<div class="dropdown-container">
+
+<input
+type="text"
+id="channelSearch"
+class="search-input"
+placeholder="Select or search a Channel..."
+autocomplete="off"
+>
+
+<div id="channelDropdown" class="dropdown-list"></div>
+
+</div>
+</div>
+
+<!-- Playback Buttons -->
+
+<div class="row">
+
+<button id="playRandomCategoryBtn">
+🔀 Performer
+</button>
+
+<button id="playRandomChannelBtn">
+🔀 Channel
+</button>
+
+<button id="playSelectedBtn" disabled>
+▶️ Play from Selected (0)
+</button>
+
+</div>
+
+</div>
+</div>
+
+<div id="container"></div>
+
+<script>
+
+const PLAYER="dependencies/indian.html",MIN_VIDEOS=4;
+
+let streamableLinks={},
+fullCategoryMap={},
+fullChannelMap={},
+filteredCategoryMap={},
+filteredChannelMap={};
+
+const STORAGE_KEYS={
+category:"selectedCategory",
+channel:"selectedChannel",
+includeExcluded:"includeExcluded"
+};
+
+const EXCLUDED_CHANNELS=new Set([
+"lesbian"
+]);
+
+let includeExcluded=
+localStorage.getItem(STORAGE_KEYS.includeExcluded)==="true";
+
+const normalize=s=>
+s
+.trim()
+.toLowerCase()
+.replace(/[\s_-]+/g,"");
+
+function isAllowedVideo(v){
+
+if(includeExcluded)return true;
+
+let chans=(v.c||v.channel||[]).filter(Boolean);
+
+return !chans.some(ch=>EXCLUDED_CHANNELS.has(ch));
+
+}
+
+fetch("dependencies/videos.json")
+.then(r=>r.json())
+.then(d=>{
+streamableLinks=d;
+initApp();
+});
+
+function initApp(){
+
+const sDiv=document.getElementById("source-buttons"),
+playBtn=document.getElementById("playSelectedBtn"),
+toggle=document.getElementById("includeExcludedToggle");
+
+const cSearch=document.getElementById("categorySearch"),
+chSearch=document.getElementById("channelSearch"),
+cDropdown=document.getElementById("categoryDropdown"),
+chDropdown=document.getElementById("channelDropdown");
+
+let selectedCategory="",
+selectedChannel="";
+
+let categoryQuery="",
+channelQuery="";
+
+toggle.checked=includeExcluded;
+
+toggle.onchange=()=>{
+includeExcluded=toggle.checked;
+
+localStorage.setItem(
+STORAGE_KEYS.includeExcluded,
+includeExcluded
+);
+
+location.reload();
+};
+
+const cMap={},
+chMap={},
+categoryNames={},
+channelNames={},
+
+rnd=a=>a[Math.floor(Math.random()*a.length)],
+
+alpha=(a,b)=>
+a.localeCompare(b,undefined,{sensitivity:"base"});
+
+const openVideo=k=>
+k.startsWith("id:")
+?window.open(`${PLAYER}?q=${k.slice(3)}`,"_blank")
+:window.open(k,"_blank","noopener noreferrer");
+
+/* BUILD VIDEO MAPS */
+
+Object.entries(streamableLinks).forEach(([src,videos])=>{
+
+sDiv.appendChild(
+Object.assign(document.createElement("button"),{
+
+textContent:`🔀 ${src} (${videos.length})`,
+
+onclick:()=>{
+
+let keys=videos
+.filter(v=>isAllowedVideo(v))
+.map(v=>v.u?.trim()?v.u:v.id?`id:${v.id}`:0)
+.filter(Boolean);
+
+if(keys.length)openVideo(rnd(keys));
+
+}
+
+})
+);
+
+videos.forEach(v=>{
+
+if(!isAllowedVideo(v))return;
+
+let k=v.u?.trim()?v.u:v.id?`id:${v.id}`:0;
+
+if(!k)return;
+
+(v.p||v.performers||[])
+.filter(x=>x&&x.trim())
+.forEach(original=>{
+
+const p=normalize(original);
+
+(cMap[p]??=[]).push(k);
+
+(categoryNames[p]??={});
+
+categoryNames[p][original]=
+(categoryNames[p][original]||0)+1;
+
+});
+
+(v.c||v.channel||[])
+.filter(x=>x&&x.trim())
+.forEach(original=>{
+
+const c=normalize(original);
+
+(chMap[c]??=[]).push(k);
+
+(channelNames[c]??={});
+
+channelNames[c][original]=
+(channelNames[c][original]||0)+1;
+
+});
+
+});
+
+});
+
+/* MINIMUM VIDEO FILTER */
+
+const minFilter=m=>
+Object.fromEntries(
+Object.entries(m).filter(([,a])=>a.length>=MIN_VIDEOS)
+);
+
+fullCategoryMap=minFilter(cMap);
+fullChannelMap=minFilter(chMap);
+
+filteredCategoryMap={...fullCategoryMap};
+filteredChannelMap={...fullChannelMap};
+
+/* ALPHABETICAL FILTER */
+
+const alphaFilter=(m,t)=>
+t==="ALL"?{...m}:
+Object.fromEntries(
+Object.entries(m).filter(([k])=>{
+
+let f=k[0].toUpperCase();
+
+return t==="AM"
+?f>="A"&&f<="M"
+:f>="N"&&f<="Z";
+
+})
+);
+
+/* DISPLAY NAMES */
+
+const mostCommonName=(key,map)=>{
+
+const variants=map[key];
+
+if(!variants)return key;
+
+return Object.entries(variants)
+.sort((a,b)=>b[1]-a[1])[0][0];
+
+};
+
+const getDisplayName=(key,isCategory)=>{
+
+const names=isCategory?categoryNames:channelNames;
+
+const map=isCategory?filteredCategoryMap:filteredChannelMap;
+
+return `${mostCommonName(key,names)} (${map[key].length})`;
+
+};
+
+/* GET MATCHING OPTIONS */
+
+const getAvailableChannels=category=>{
+
+if(!category)return {...filteredChannelMap};
+
+return Object.fromEntries(
+
+Object.entries(filteredChannelMap).filter(
+([,keys])=>
+keys.some(k=>filteredCategoryMap[category]?.includes(k))
+)
+
+);
+
+};
+
+const getAvailableCategories=channel=>{
+
+if(!channel)return {...filteredCategoryMap};
+
+return Object.fromEntries(
+
+Object.entries(filteredCategoryMap).filter(
+([,keys])=>
+keys.some(k=>filteredChannelMap[channel]?.includes(k))
+)
+
+);
+
+};
+
+/* CURRENT AVAILABLE OPTIONS */
+
+const getCategoryOptions=()=>{
+
+return getAvailableCategories(selectedChannel);
+
+};
+
+const getChannelOptions=()=>{
+
+return getAvailableChannels(selectedCategory);
+
+};
+
+/* DROPDOWN POPULATION */
+
+const populate=(
+input,
+dropdown,
+map,
+placeholder,
+selected=null,
+isCategory=true,
+preserveInput=false
+)=>{
+
+const previousValue=preserveInput?input.value:"";
+
+dropdown.innerHTML="";
+
+const entries=Object.keys(map).sort(alpha);
+
+entries.forEach(k=>{
+
+const item=document.createElement("div");
+
+item.className="dropdown-item";
+item.dataset.value=k;
+item.textContent=getDisplayName(k,isCategory);
+
+if(k===selected){
+item.classList.add("selected");
+}
+
+item.onclick=()=>{
+selectItem(input,dropdown,k,isCategory);
+};
+
+dropdown.appendChild(item);
+
+});
+
+if(!entries.length){
+
+const empty=document.createElement("div");
+
+empty.className="dropdown-empty";
+empty.textContent="No results found";
+
+dropdown.appendChild(empty);
+
+}
+
+input.disabled=false;
+
+if(preserveInput){
+
+input.value=previousValue;
+
+}else if(selected){
+
+input.value=getDisplayName(selected,isCategory);
+
+}else{
+
+input.value="";
+
+}
+
+input.placeholder=placeholder;
+
+};
+
+/* SEARCH FILTERING */
+
+const filterDropdown=(input,dropdown)=>{
+
+const query=input.value.trim().toLowerCase();
+
+const items=dropdown.querySelectorAll(".dropdown-item");
+
+let found=0;
+
+items.forEach(item=>{
+
+const match=item.textContent.toLowerCase().includes(query);
+
+item.style.display=match?"block":"none";
+
+if(match)found++;
+
+});
+
+let empty=dropdown.querySelector(".dropdown-empty");
+
+if(!found){
+
+if(!empty){
+
+empty=document.createElement("div");
+
+empty.className="dropdown-empty";
+empty.textContent="No results found";
+
+dropdown.appendChild(empty);
+
+}
+
+empty.style.display="block";
+
+}else if(empty){
+
+empty.style.display="none";
+
+}
+
+dropdown.classList.add("show");
+
+};
+
+/* REFRESH DROPDOWNS */
+
+const refreshCategory=(preserveInput=false)=>{
+
+populate(
+cSearch,
+cDropdown,
+getCategoryOptions(),
+"Select or search a Performer...",
+selectedCategory,
+true,
+preserveInput
+);
+
+};
+
+const refreshChannel=(preserveInput=false)=>{
+
+populate(
+chSearch,
+chDropdown,
+getChannelOptions(),
+"Select or search a Channel...",
+selectedChannel,
+false,
+preserveInput
+);
+
+};
+
+/* UPDATE PLAY BUTTON */
+
+const update=()=>{
+
+let p=selectedCategory,
+c=selectedChannel;
+
+if(p&&c){
+
+let v=filteredCategoryMap[p].filter(
+k=>filteredChannelMap[c].includes(k)
+);
+
+playBtn.textContent=
+`▶️ Play from Selected (${v.length})`;
+
+playBtn.disabled=!v.length;
+
+}else{
+
+playBtn.textContent="▶️ Play from Selected (0)";
+playBtn.disabled=true;
+
+}
+
+};
+
+/* SELECT DROPDOWN ITEM */
+
+const selectItem=(input,dropdown,value,isCategory)=>{
+
+if(isCategory){
+
+selectedCategory=value;
+categoryQuery="";
+
+localStorage.setItem(
+STORAGE_KEYS.category,
+value
+);
+
+cSearch.value=getDisplayName(value,true);
+
+}else{
+
+selectedChannel=value;
+channelQuery="";
+
+localStorage.setItem(
+STORAGE_KEYS.channel,
+value
+);
+
+chSearch.value=getDisplayName(value,false);
+
+}
+
+cDropdown.classList.remove("show");
+chDropdown.classList.remove("show");
+
+refreshCategory();
+refreshChannel();
+
+update();
+
+};
+
+/* PERFORMER SEARCH */
+
+cSearch.onfocus=()=>{
+
+refreshCategory(true);
+
+if(selectedCategory){
+cSearch.value="";
+}
+
+filterDropdown(cSearch,cDropdown);
+
+};
+
+cSearch.oninput=()=>{
+
+categoryQuery=cSearch.value;
+
+if(selectedCategory){
+
+selectedCategory="";
+
+localStorage.removeItem(STORAGE_KEYS.category);
+
+}
+
+refreshChannel(true);
+
+filterDropdown(cSearch,cDropdown);
+
+update();
+
+};
+
+/* CHANNEL SEARCH */
+
+chSearch.onfocus=()=>{
+
+refreshChannel(true);
+
+if(selectedChannel){
+chSearch.value="";
+}
+
+filterDropdown(chSearch,chDropdown);
+
+};
+
+chSearch.oninput=()=>{
+
+channelQuery=chSearch.value;
+
+if(selectedChannel){
+
+selectedChannel="";
+
+localStorage.removeItem(STORAGE_KEYS.channel);
+
+}
+
+refreshCategory(true);
+
+filterDropdown(chSearch,chDropdown);
+
+update();
+
+};
+
+/* CLOSE DROPDOWNS ON OUTSIDE CLICK
+   RESTORE SELECTED DISPLAY VALUES */
+
+document.addEventListener("click",e=>{
+
+if(!cSearch.parentElement.contains(e.target)){
+
+cDropdown.classList.remove("show");
+
+if(selectedCategory){
+
+cSearch.value=getDisplayName(selectedCategory,true);
+
+}
+
+}
+
+if(!chSearch.parentElement.contains(e.target)){
+
+chDropdown.classList.remove("show");
+
+if(selectedChannel){
+
+chSearch.value=getDisplayName(selectedChannel,false);
+
+}
+
+}
+
+});
+
+/* RESTORE SAVED VALUES */
+
+const savedCategory=localStorage.getItem(STORAGE_KEYS.category);
+const savedChannel=localStorage.getItem(STORAGE_KEYS.channel);
+
+if(savedCategory&&filteredCategoryMap[savedCategory]){
+
+selectedCategory=savedCategory;
+
+}else{
+
+localStorage.removeItem(STORAGE_KEYS.category);
+
+}
+
+if(savedChannel&&filteredChannelMap[savedChannel]){
+
+selectedChannel=savedChannel;
+
+}else{
+
+localStorage.removeItem(STORAGE_KEYS.channel);
+
+}
+
+/* VALIDATE RESTORED SELECTIONS */
+
+if(
+selectedCategory&&
+selectedChannel&&
+!getAvailableChannels(selectedCategory)[selectedChannel]
+){
+
+selectedCategory="";
+selectedChannel="";
+
+localStorage.removeItem(STORAGE_KEYS.category);
+localStorage.removeItem(STORAGE_KEYS.channel);
+
+}
+
+refreshCategory();
+refreshChannel();
+
+if(selectedCategory){
+
+cSearch.value=getDisplayName(selectedCategory,true);
+
+}
+
+if(selectedChannel){
+
+chSearch.value=getDisplayName(selectedChannel,false);
+
+}
+
+update();
+
+/* RANDOM PERFORMER */
+
+document.getElementById("playRandomCategoryBtn").onclick=()=>{
+
+let p=selectedCategory;
+
+if(p&&filteredCategoryMap[p]){
+openVideo(rnd(filteredCategoryMap[p]));
+}
+
+};
+
+/* RANDOM CHANNEL */
+
+document.getElementById("playRandomChannelBtn").onclick=()=>{
+
+let c=selectedChannel;
+
+if(c&&filteredChannelMap[c]){
+openVideo(rnd(filteredChannelMap[c]));
+}
+
+};
+
+/* PLAY SELECTED */
+
+playBtn.onclick=()=>{
+
+let p=selectedCategory,
+c=selectedChannel;
+
+if(!p||!c)return;
+
+let v=filteredCategoryMap[p].filter(
+k=>filteredChannelMap[c].includes(k)
+);
+
+if(v.length)openVideo(rnd(v));
+
+};
+
+/* CLEAR PERFORMER FILTER */
+
+document.getElementById("clearFilterP").onclick=()=>{
+
+filteredCategoryMap={...fullCategoryMap};
+
+selectedCategory="";
+categoryQuery="";
+
+localStorage.removeItem(STORAGE_KEYS.category);
+
+cSearch.value="";
+
+cDropdown.classList.remove("show");
+chDropdown.classList.remove("show");
+
+refreshCategory();
+refreshChannel();
+
+update();
+
+};
+
+/* PERFORMER A-M */
+
+document.getElementById("filterAMP").onclick=()=>{
+
+filteredCategoryMap=alphaFilter(fullCategoryMap,"AM");
+
+selectedCategory="";
+categoryQuery="";
+
+localStorage.removeItem(STORAGE_KEYS.category);
+
+cSearch.value="";
+
+cDropdown.classList.remove("show");
+chDropdown.classList.remove("show");
+
+refreshCategory();
+refreshChannel();
+
+update();
+
+};
+
+/* PERFORMER N-Z */
+
+document.getElementById("filterNZP").onclick=()=>{
+
+filteredCategoryMap=alphaFilter(fullCategoryMap,"NZ");
+
+selectedCategory="";
+categoryQuery="";
+
+localStorage.removeItem(STORAGE_KEYS.category);
+
+cSearch.value="";
+
+cDropdown.classList.remove("show");
+chDropdown.classList.remove("show");
+
+refreshCategory();
+refreshChannel();
+
+update();
+
+};
+
+/* CLEAR CHANNEL FILTER */
+
+document.getElementById("clearFilterC").onclick=()=>{
+
+filteredChannelMap={...fullChannelMap};
+
+selectedChannel="";
+channelQuery="";
+
+localStorage.removeItem(STORAGE_KEYS.channel);
+
+chSearch.value="";
+
+cDropdown.classList.remove("show");
+chDropdown.classList.remove("show");
+
+refreshCategory();
+refreshChannel();
+
+update();
+
+};
+
+/* CHANNEL A-M */
+
+document.getElementById("filterAMC").onclick=()=>{
+
+filteredChannelMap=alphaFilter(fullChannelMap,"AM");
+
+selectedChannel="";
+channelQuery="";
+
+localStorage.removeItem(STORAGE_KEYS.channel);
+
+chSearch.value="";
+
+cDropdown.classList.remove("show");
+chDropdown.classList.remove("show");
+
+refreshCategory();
+refreshChannel();
+
+update();
+
+};
+
+/* CHANNEL N-Z */
+
+document.getElementById("filterNZC").onclick=()=>{
+
+filteredChannelMap=alphaFilter(fullChannelMap,"NZ");
+
+selectedChannel="";
+channelQuery="";
+
+localStorage.removeItem(STORAGE_KEYS.channel);
+
+chSearch.value="";
+
+cDropdown.classList.remove("show");
+chDropdown.classList.remove("show");
+
+refreshCategory();
+refreshChannel();
+
+update();
+
+};
+
+}
+
+</script>
+
+</body>
+</html>
